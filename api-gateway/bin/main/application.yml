@@ -1,0 +1,47 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: api-gateway
+  data:
+    redis:
+      host: ${SPRING_DATA_REDIS_HOST:localhost}
+      port: 6379
+  cloud:
+    gateway:
+      server:
+        webflux:
+          discovery:
+            locator:
+              enabled: true
+              lower-case-service-id: true
+          routes:
+            - id: identity-service
+              uri: lb://identity-service
+              predicates:
+                - Path=/api/v1/auth/**, /api/v1/users/**
+            - id: course-service
+              uri: lb://course-service
+              predicates:
+                - Path=/api/v1/courses/**, /api/v1/categories/**
+            - id: order-enrollment-service
+              uri: lb://order-enrollment-service
+              predicates:
+                - Path=/api/v1/orders/**, /api/v1/enrollments/**, /api/v1/payments/**
+
+eureka:
+  client:
+    service-url:
+      defaultZone: ${EUREKA_CLIENT_SERVICEURL_DEFAULTZONE:http://localhost:8761/eureka/}
+  instance:
+    prefer-ip-address: true
+
+jwt:
+  secret: ${JWT_SECRET:elearning-microservices-super-secret-key-for-hs256-signing-2026}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,gateway
