@@ -1,0 +1,768 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>E-Learning Microservices — Swagger-Style API Tester</title>
+  <style>
+    :root {
+      --bg: #fafafa;
+      --card: #ffffff;
+      --text: #3b4151;
+      --muted: #6b7280;
+      --border: #d9d9d9;
+      --get: #61affe;
+      --get-bg: rgba(97, 175, 254, 0.1);
+      --post: #49cc90;
+      --post-bg: rgba(73, 204, 144, 0.1);
+      --put: #fca130;
+      --put-bg: rgba(252, 161, 48, 0.1);
+      --patch: #50e3c2;
+      --patch-bg: rgba(80, 227, 194, 0.1);
+      --danger: #f93e3e;
+      --header-bg: #1b1b1b;
+      --accent: #89bf04;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+    .topbar {
+      background: var(--header-bg);
+      color: #fff;
+      padding: 14px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 18px;
+      font-weight: 700;
+    }
+    .brand-badge {
+      background: var(--accent);
+      color: #1b1b1b;
+      font-size: 11px;
+      padding: 2px 8px;
+      border-radius: 12px;
+      font-weight: 800;
+    }
+    .topbar-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+    .topbar input {
+      background: #2b2b2b;
+      border: 1px solid #444;
+      color: #fff;
+      padding: 7px 10px;
+      border-radius: 4px;
+      font-size: 13px;
+    }
+    .btn {
+      border: none;
+      border-radius: 4px;
+      padding: 8px 14px;
+      font-weight: 600;
+      font-size: 13px;
+      cursor: pointer;
+      transition: opacity 0.15s;
+    }
+    .btn:hover { opacity: 0.9; }
+    .btn-auth { background: transparent; border: 1.5px solid #49cc90; color: #49cc90; }
+    .btn-auth.authorized { background: #49cc90; color: #1b1b1b; }
+    .btn-e2e { background: #61affe; color: #fff; }
+    .btn-exec { background: #4990e2; color: #fff; padding: 8px 20px; }
+    .btn-clear { background: #e5e7eb; color: #374151; }
+
+    .container {
+      max-width: 1200px;
+      margin: 24px auto;
+      padding: 0 20px 60px;
+    }
+    .info-box {
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 18px 22px;
+      margin-bottom: 22px;
+    }
+    .info-box h1 { margin: 0 0 6px; font-size: 24px; }
+    .info-box p { margin: 0; color: var(--muted); font-size: 14px; }
+    .state-strip {
+      margin-top: 12px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      font-size: 12px;
+    }
+    .state-pill {
+      background: #f3f4f6;
+      border: 1px solid #e5e7eb;
+      padding: 4px 10px;
+      border-radius: 4px;
+      font-family: monospace;
+    }
+    .e2e-report {
+      margin-top: 14px;
+      padding: 12px;
+      background: #1e293b;
+      color: #e2e8f0;
+      border-radius: 6px;
+      font-family: monospace;
+      font-size: 12px;
+      display: none;
+      white-space: pre-wrap;
+      line-height: 1.5;
+    }
+
+    .service-group { margin-bottom: 28px; }
+    .service-header {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      border-bottom: 2px solid #e5e7eb;
+      padding-bottom: 8px;
+      margin-bottom: 12px;
+    }
+    .service-header h2 { margin: 0; font-size: 20px; }
+    .service-header span { font-size: 13px; color: var(--muted); }
+
+    .opblock {
+      border-radius: 5px;
+      margin-bottom: 10px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      overflow: hidden;
+    }
+    .opblock.GET { border-color: var(--get); background: var(--get-bg); }
+    .opblock.POST { border-color: var(--post); background: var(--post-bg); }
+    .opblock.PUT { border-color: var(--put); background: var(--put-bg); }
+    .opblock.PATCH { border-color: var(--patch); background: var(--patch-bg); }
+
+    .opblock-summary {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 14px;
+      cursor: pointer;
+      user-select: none;
+    }
+    .opblock-summary-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .method-badge {
+      min-width: 72px;
+      text-align: center;
+      padding: 5px 10px;
+      border-radius: 3px;
+      color: #fff;
+      font-weight: 700;
+      font-size: 12px;
+    }
+    .GET .method-badge { background: var(--get); }
+    .POST .method-badge { background: var(--post); }
+    .PUT .method-badge { background: var(--put); }
+    .PATCH .method-badge { background: var(--patch); color: #1b1b1b; }
+
+    .op-path { font-family: monospace; font-size: 14px; font-weight: 700; }
+    .op-desc { font-size: 13px; color: var(--text); }
+    .auth-tag {
+      font-size: 11px;
+      padding: 2px 7px;
+      border-radius: 10px;
+      font-weight: 600;
+    }
+    .auth-tag.locked { background: #fef3c7; color: #92400e; border: 1px solid #f59e0b; }
+    .auth-tag.public { background: #e0f2fe; color: #075985; border: 1px solid #38bdf8; }
+
+    .opblock-body {
+      display: none;
+      background: #fff;
+      border-top: 1px solid rgba(0,0,0,0.08);
+      padding: 16px;
+    }
+    .opblock.open .opblock-body { display: block; }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+    }
+    @media (max-width: 850px) { .grid-2 { grid-template-columns: 1fr; } }
+
+    .field-label {
+      font-size: 12px;
+      font-weight: 700;
+      margin-bottom: 6px;
+      color: #374151;
+      display: block;
+    }
+    .param-row {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 8px;
+      align-items: center;
+    }
+    .param-row label {
+      min-width: 130px;
+      font-family: monospace;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .param-row input {
+      flex: 1;
+      padding: 6px 8px;
+      border: 1px solid #d1d5db;
+      border-radius: 4px;
+      font-family: monospace;
+      font-size: 12px;
+    }
+    textarea.json-input {
+      width: 100%;
+      min-height: 150px;
+      font-family: monospace;
+      font-size: 12px;
+      padding: 10px;
+      border: 1px solid #d1d5db;
+      border-radius: 4px;
+      background: #f9fafb;
+      resize: vertical;
+    }
+    .actions-row {
+      margin-top: 12px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .resp-box {
+      background: #1e293b;
+      color: #f8fafc;
+      border-radius: 4px;
+      padding: 12px;
+      font-family: monospace;
+      font-size: 12px;
+      min-height: 150px;
+      max-height: 360px;
+      overflow: auto;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .status-line {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 6px;
+      font-size: 12px;
+      font-weight: 700;
+    }
+    .status-ok { color: #16a34a; }
+    .status-err { color: #dc2626; }
+    .curl-preview {
+      margin-top: 10px;
+      font-family: monospace;
+      font-size: 11px;
+      background: #f3f4f6;
+      padding: 8px;
+      border-radius: 4px;
+      color: #374151;
+      word-break: break-all;
+    }
+  </style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="brand">
+    <span>E-Learning Microservices</span>
+    <span class="brand-badge">Swagger-Like Tester</span>
+  </div>
+  <div class="topbar-controls">
+    <label style="font-size:12px;color:#ccc;">Gateway URL:</label>
+    <input id="baseUrl" type="text" value="http://localhost:8080" style="width:190px;" />
+    <input id="tokenInput" type="password" placeholder="Bearer Access Token (auto-filled on Login)" style="width:270px;" />
+    <button id="authBtn" class="btn btn-auth" onclick="toggleTokenVisibility()">🔒 Token: Empty</button>
+    <button class="btn btn-e2e" onclick="runAllE2E()">▶ Run All E2E Tests</button>
+  </div>
+</div>
+
+<div class="container">
+  <div class="info-box">
+    <h1>Online Course Platform — API Test Suite</h1>
+    <p>Trang kiểm thử tích hợp sẵn toàn bộ API của <strong>identity-service</strong>, <strong>course-service</strong>, và <strong>order-enrollment-service</strong> đi qua <strong>API Gateway (8080)</strong>. Khi gọi Login/Register/Create Order, hệ thống tự động lưu Token, <code>orderCode</code> và <code>enrollmentId</code> cho các bước sau.</p>
+    <div class="state-strip">
+      <div class="state-pill">courseId: <span id="stCourseId">c2222222-2222-2222-2222-222222222222</span></div>
+      <div class="state-pill">orderCode: <span id="stOrderCode">(chưa tạo)</span></div>
+      <div class="state-pill">enrollmentId: <span id="stEnrollmentId">(chưa có)</span></div>
+      <div class="state-pill">refreshToken: <span id="stRefreshToken">(chưa có)</span></div>
+    </div>
+    <div id="e2eReport" class="e2e-report"></div>
+  </div>
+
+  <div id="apiContainer"></div>
+</div>
+
+<script>
+  const state = {
+    accessToken: "",
+    refreshToken: "",
+    orderCode: "",
+    enrollmentId: ""
+  };
+
+  const apiGroups = [
+    {
+      name: "identity-service",
+      desc: "Xác thực JWT, Đăng ký, Đăng nhập, Refresh Token & Redis Blacklist Logout (Port 8081)",
+      endpoints: [
+        {
+          id: "auth-register",
+          method: "POST",
+          path: "/api/v1/auth/register",
+          desc: "Đăng ký tài khoản mới (tự động lưu Access Token)",
+          auth: false,
+          body: {
+            email: "student_ui_" + Math.floor(Math.random() * 10000) + "@elearning.vn",
+            password: "Password@123",
+            fullName: "Hoc Vien Test UI",
+            role: "STUDENT"
+          }
+        },
+        {
+          id: "auth-login",
+          method: "POST",
+          path: "/api/v1/auth/login",
+          desc: "Đăng nhập lấy Access Token & Refresh Token",
+          auth: false,
+          body: {
+            email: "test_verify@elearning.vn",
+            password: "Password@123"
+          }
+        },
+        {
+          id: "auth-refresh",
+          method: "POST",
+          path: "/api/v1/auth/refresh",
+          desc: "Làm mới Access Token bằng Refresh Token",
+          auth: false,
+          body: {
+            refreshToken: "{{refreshToken}}"
+          }
+        },
+        {
+          id: "auth-logout",
+          method: "POST",
+          path: "/api/v1/auth/logout",
+          desc: "Đăng xuất (Đưa JWT jti vào Redis Blacklist)",
+          auth: true,
+          body: null
+        }
+      ]
+    },
+    {
+      name: "course-service",
+      desc: "Quản lý danh mục, khóa học, Cache-Aside trên Redis & Slot giới hạn (Port 8082)",
+      endpoints: [
+        {
+          id: "courses-list",
+          method: "GET",
+          path: "/api/v1/courses",
+          desc: "Lấy danh sách khóa học PUBLISHED",
+          auth: false
+        },
+        {
+          id: "courses-detail",
+          method: "GET",
+          path: "/api/v1/courses/{id}",
+          desc: "Chi tiết khóa học (Redis @Cacheable TTL 30 phút)",
+          auth: false,
+          pathParams: {
+            id: "c2222222-2222-2222-2222-222222222222"
+          }
+        },
+        {
+          id: "categories-list",
+          method: "GET",
+          path: "/api/v1/categories",
+          desc: "Lấy danh sách danh mục khóa học",
+          auth: false
+        },
+        {
+          id: "courses-create",
+          method: "POST",
+          path: "/api/v1/courses",
+          desc: "Tạo khóa học mới (Cần Bearer Token - Instructor/Admin)",
+          auth: true,
+          body: {
+            categoryId: "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+            title: "Spring Boot 4 & Kafka Mastery",
+            slug: "spring-boot-4-kafka-" + Math.floor(Math.random() * 10000),
+            description: "Khoa hoc tao tu Swagger UI Tester",
+            price: 1990000,
+            limitedSlot: true,
+            maxStudents: 25
+          }
+        },
+        {
+          id: "courses-status",
+          method: "PATCH",
+          path: "/api/v1/courses/{id}/status",
+          desc: "Cập nhật trạng thái khóa học & xóa Cache Redis + bắn Kafka event",
+          auth: true,
+          pathParams: {
+            id: "c1111111-1111-1111-1111-111111111111"
+          },
+          queryParams: {
+            status: "PUBLISHED"
+          }
+        }
+      ]
+    },
+    {
+      name: "order-enrollment-service",
+      desc: "Đặt mua khóa học, Giữ chỗ Redis Lock/TTL 15p, Webhook thanh toán & Tiến độ học (Port 8083)",
+      endpoints: [
+        {
+          id: "orders-create",
+          method: "POST",
+          path: "/api/v1/orders",
+          desc: "Tạo đơn hàng & Giữ chỗ trên Redis (tự động lưu orderCode)",
+          auth: true,
+          body: {
+            courseId: "c2222222-2222-2222-2222-222222222222",
+            paymentProvider: "VNPAY"
+          }
+        },
+        {
+          id: "payments-webhook",
+          method: "POST",
+          path: "/api/v1/payments/webhook",
+          desc: "Giả lập Webhook cổng thanh toán xác nhận -> Tạo Enrollment & bắn Kafka ORDER_PAID",
+          auth: false,
+          body: {
+            orderCode: "{{orderCode}}",
+            transactionRef: "VNPAY-TXN-" + Date.now(),
+            success: true
+          }
+        },
+        {
+          id: "enrollments-my",
+          method: "GET",
+          path: "/api/v1/enrollments/my",
+          desc: "Lấy danh sách khóa học đã ghi danh của tôi (tự động lưu enrollmentId)",
+          auth: true
+        },
+        {
+          id: "enrollments-progress",
+          method: "PUT",
+          path: "/api/v1/enrollments/{enrollmentId}/lessons/{lessonId}/progress",
+          desc: "Cập nhật tiến độ xem bài giảng",
+          auth: true,
+          pathParams: {
+            enrollmentId: "{{enrollmentId}}",
+            lessonId: "e3333333-3333-3333-3333-333333333333"
+          },
+          queryParams: {
+            watchedSeconds: "350",
+            completed: "true"
+          }
+        }
+      ]
+    }
+  ];
+
+  function renderUI() {
+    const container = document.getElementById("apiContainer");
+    container.innerHTML = "";
+
+    apiGroups.forEach(group => {
+      const sec = document.createElement("div");
+      sec.className = "service-group";
+      sec.innerHTML = `
+        <div class="service-header">
+          <h2>${group.name}</h2>
+          <span>${group.desc}</span>
+        </div>
+      `;
+
+      group.endpoints.forEach(ep => {
+        const block = document.createElement("div");
+        block.className = `opblock ${ep.method}`;
+        block.id = `block-${ep.id}`;
+
+        let paramsHtml = "";
+        if (ep.pathParams) {
+          paramsHtml += `<span class="field-label">Path Parameters</span>`;
+          Object.entries(ep.pathParams).forEach(([k, v]) => {
+            paramsHtml += `
+              <div class="param-row">
+                <label>${k}</label>
+                <input id="path-${ep.id}-${k}" value="${v}" />
+              </div>`;
+          });
+        }
+        if (ep.queryParams) {
+          paramsHtml += `<span class="field-label">Query Parameters</span>`;
+          Object.entries(ep.queryParams).forEach(([k, v]) => {
+            paramsHtml += `
+              <div class="param-row">
+                <label>${k}</label>
+                <input id="query-${ep.id}-${k}" value="${v}" />
+              </div>`;
+          });
+        }
+
+        const bodyHtml = ep.body
+          ? `<span class="field-label">Request Body (JSON)</span>
+             <textarea class="json-input" id="body-${ep.id}">${JSON.stringify(ep.body, null, 2)}</textarea>`
+          : `<p style="font-size:12px;color:#6b7280;margin:4px 0;">Không có Request Body.</p>`;
+
+        block.innerHTML = `
+          <div class="opblock-summary" onclick="toggleBlock('${ep.id}')">
+            <div class="opblock-summary-left">
+              <span class="method-badge">${ep.method}</span>
+              <span class="op-path">${ep.path}</span>
+              <span class="op-desc">${ep.desc}</span>
+            </div>
+            <span class="auth-tag ${ep.auth ? "locked" : "public"}">
+              ${ep.auth ? "🔒 Bearer JWT" : "🌐 Public"}
+            </span>
+          </div>
+          <div class="opblock-body">
+            <div class="grid-2">
+              <div>
+                ${paramsHtml}
+                ${bodyHtml}
+                <div class="actions-row">
+                  <button class="btn btn-exec" onclick="executeEndpoint('${ep.id}')">Execute</button>
+                  <button class="btn btn-clear" onclick="clearResp('${ep.id}')">Clear</button>
+                </div>
+                <div id="curl-${ep.id}" class="curl-preview" style="display:none;"></div>
+              </div>
+              <div>
+                <div class="status-line">
+                  <span>Server Response</span>
+                  <span id="status-${ep.id}">—</span>
+                </div>
+                <div id="resp-${ep.id}" class="resp-box">Nhấn "Execute" để gửi request...</div>
+              </div>
+            </div>
+          </div>
+        `;
+        sec.appendChild(block);
+      });
+
+      container.appendChild(sec);
+    });
+  }
+
+  function toggleBlock(id) {
+    document.getElementById(`block-${id}`).classList.toggle("open");
+  }
+
+  function clearResp(id) {
+    document.getElementById(`status-${id}`).textContent = "—";
+    document.getElementById(`status-${id}`).className = "";
+    document.getElementById(`resp-${id}`).textContent = 'Nhấn "Execute" để gửi request...';
+    document.getElementById(`curl-${id}`).style.display = "none";
+  }
+
+  function toggleTokenVisibility() {
+    const inp = document.getElementById("tokenInput");
+    inp.type = inp.type === "password" ? "text" : "password";
+  }
+
+  function syncTokenUI(token) {
+    state.accessToken = token || "";
+    document.getElementById("tokenInput").value = state.accessToken;
+    const btn = document.getElementById("authBtn");
+    if (state.accessToken) {
+      btn.textContent = "🔓 Authorized";
+      btn.classList.add("authorized");
+    } else {
+      btn.textContent = "🔒 Token: Empty";
+      btn.classList.remove("authorized");
+    }
+  }
+
+  document.getElementById("tokenInput").addEventListener("input", (e) => {
+    syncTokenUI(e.target.value.trim());
+  });
+
+  function resolvePlaceholders(str) {
+    return str
+      .replaceAll("{{refreshToken}}", state.refreshToken || "")
+      .replaceAll("{{orderCode}}", state.orderCode || "")
+      .replaceAll("{{enrollmentId}}", state.enrollmentId || "");
+  }
+
+  function findEndpoint(id) {
+    for (const g of apiGroups) {
+      const found = g.endpoints.find(e => e.id === id);
+      if (found) return found;
+    }
+    return null;
+  }
+
+  async function executeEndpoint(id) {
+    const ep = findEndpoint(id);
+    const baseUrl = document.getElementById("baseUrl").value.replace(/\/$/, "");
+    let path = ep.path;
+
+    if (ep.pathParams) {
+      Object.keys(ep.pathParams).forEach(k => {
+        const val = resolvePlaceholders(document.getElementById(`path-${ep.id}-${k}`).value.trim());
+        path = path.replace(`{${k}}`, encodeURIComponent(val));
+      });
+    }
+
+    if (ep.queryParams) {
+      const qs = new URLSearchParams();
+      Object.keys(ep.queryParams).forEach(k => {
+        const val = resolvePlaceholders(document.getElementById(`query-${ep.id}-${k}`).value.trim());
+        if (val) qs.append(k, val);
+      });
+      const qStr = qs.toString();
+      if (qStr) path += "?" + qStr;
+    }
+
+    const fullUrl = baseUrl + path;
+    const headers = {};
+    const token = document.getElementById("tokenInput").value.trim();
+    if (ep.auth && token) {
+      headers["Authorization"] = "Bearer " + token;
+    }
+
+    let bodyText = null;
+    if (ep.body) {
+      headers["Content-Type"] = "application/json";
+      const raw = document.getElementById(`body-${ep.id}`).value;
+      bodyText = resolvePlaceholders(raw);
+    }
+
+    const curlEl = document.getElementById(`curl-${ep.id}`);
+    curlEl.style.display = "block";
+    curlEl.textContent = `curl -X ${ep.method} "${fullUrl}"` +
+      (headers["Authorization"] ? ` -H "Authorization: Bearer <TOKEN>"` : "") +
+      (bodyText ? ` -H "Content-Type: application/json" -d '${bodyText.replace(/\s+/g, " ")}'` : "");
+
+    const statusEl = document.getElementById(`status-${ep.id}`);
+    const respEl = document.getElementById(`resp-${ep.id}`);
+    respEl.textContent = "Đang gọi API...";
+
+    const t0 = performance.now();
+    try {
+      const res = await fetch(fullUrl, {
+        method: ep.method,
+        headers,
+        body: bodyText
+      });
+      const ms = Math.round(performance.now() - t0);
+      const text = await res.text();
+      let parsed = null;
+      try { parsed = text ? JSON.parse(text) : null; } catch {}
+
+      statusEl.textContent = `${res.status} ${res.statusText} (${ms} ms)`;
+      statusEl.className = res.ok ? "status-ok" : "status-err";
+      respEl.textContent = parsed ? JSON.stringify(parsed, null, 2) : (text || "(Empty Body)");
+
+      // Auto-capture state for chained tests
+      if (res.ok && parsed) {
+        if (parsed.accessToken) {
+          syncTokenUI(parsed.accessToken);
+        }
+        if (parsed.refreshToken) {
+          state.refreshToken = parsed.refreshToken;
+          document.getElementById("stRefreshToken").textContent = state.refreshToken.slice(0, 14) + "...";
+        }
+        if (parsed.orderCode) {
+          state.orderCode = parsed.orderCode;
+          document.getElementById("stOrderCode").textContent = state.orderCode;
+        }
+        if (Array.isArray(parsed) && ep.id === "enrollments-my" && parsed.length > 0) {
+          state.enrollmentId = parsed[0].id;
+          document.getElementById("stEnrollmentId").textContent = state.enrollmentId;
+        }
+      }
+      if (ep.id === "auth-logout" && res.ok) {
+        syncTokenUI("");
+      }
+
+      return { ok: res.ok, status: res.status, data: parsed };
+    } catch (err) {
+      statusEl.textContent = "NETWORK / CORS ERROR";
+      statusEl.className = "status-err";
+      respEl.textContent = err.message + "\n\nKiểm tra: Docker containers đã chạy và API Gateway (8080) đã bật CORS chưa.";
+      return { ok: false, status: 0, error: err.message };
+    }
+  }
+
+  async function runAllE2E() {
+    const report = document.getElementById("e2eReport");
+    report.style.display = "block";
+    report.textContent = "🚀 Bắt đầu chạy chuỗi kiểm thử E2E...\n";
+
+    const log = (msg) => { report.textContent += msg + "\n"; };
+
+    // Use a fresh random email so register + order always succeed cleanly
+    const randomEmail = "e2e_" + Date.now() + "@elearning.vn";
+    const regBodyEl = document.getElementById("body-auth-register");
+    regBodyEl.value = JSON.stringify({
+      email: randomEmail,
+      password: "Password@123",
+      fullName: "E2E Auto Tester",
+      role: "STUDENT"
+    }, null, 2);
+
+    const steps = [
+      { id: "auth-register", label: "1. Register Student" },
+      { id: "courses-list", label: "2. List Courses" },
+      { id: "courses-detail", label: "3. Get Course Detail (Redis Cache)" },
+      { id: "orders-create", label: "4. Create Order (Redis Seat Hold)" },
+      { id: "payments-webhook", label: "5. Payment Webhook (Kafka ORDER_PAID)" },
+      { id: "enrollments-my", label: "6. Get My Enrollments" },
+      { id: "enrollments-progress", label: "7. Update Lesson Progress" },
+      { id: "auth-logout", label: "8. Logout (Redis JWT Blacklist)" }
+    ];
+
+    for (const s of steps) {
+      document.getElementById(`block-${s.id}`).classList.add("open");
+      if (s.id === "payments-webhook") {
+        const whBody = document.getElementById("body-payments-webhook");
+        whBody.value = JSON.stringify({
+          orderCode: state.orderCode,
+          transactionRef: "E2E-TXN-" + Date.now(),
+          success: true
+        }, null, 2);
+      }
+      const res = await executeEndpoint(s.id);
+      log(`${res.ok ? "✅ PASS" : "❌ FAIL"} | ${s.label} -> HTTP ${res.status}`);
+      if (!res.ok) {
+        log("⛔ Dừng chuỗi E2E do có bước thất bại.");
+        return;
+      }
+    }
+    log("\n🎉 HOÀN TẤT 8/8 BƯỚC KIỂM THỬ E2E THÀNH CÔNG!");
+  }
+
+  renderUI();
+</script>
+</body>
+</html>
