@@ -1,4 +1,4 @@
-name: Cart Service CI
+name: Service CI
 
 on:
   push:
@@ -7,6 +7,9 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: course-service # Đổi sang tên service bạn muốn build
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
@@ -17,6 +20,7 @@ jobs:
           java-version: "17"
           distribution: temurin
           cache: gradle
+          cache-dependency-path: course-service/**/*.gradle*
 
       - name: Build with Gradle
         run: |
